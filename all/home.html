@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>photobooth · capture the moment</title>
+    <link rel="stylesheet" href="home.css">
+</head>
+
+<body>
+
+    <div class="booth-container">
+        <div class="booth-inner">
+            <!-- navigation: photobooth / home / about / privacy policy / contact / EST -->
+            <div class="nav-bar">
+                <div class="nav-links">
+                    <a href="../layout.html" class="brand-link nav-link" id="nav-photobooth">photobooth</a>
+                    <a href="home.html" class="nav-link active" id="nav-home">home</a>
+                    <a href="#" id="nav-about">about</a>
+                    <a href="#" id="nav-privacy">privacy policy</a>
+                    <a href="#" id="nav-contact">contact</a>
+                </div>
+                <div class="est-badge">EST</div>
+            </div>
+
+            <!-- main content area with side images -->
+            <div class="hero-layout">
+                <div class="side-image left-side">
+                    <img src="gambar/photobooth.png" alt="Photobooth Decor Left">
+                </div>
+
+                <div class="center-content">
+                    <!-- main title area with "photobooth 2025" -->
+                    <div class="hero-title">
+                        <div class="main-word">
+                            photo<span>booth</span>
+                        </div>
+                        <div class="year-caption">2025</div>
+                    </div>
+
+                    <!-- tagline -->
+                    <div class="tagline">
+                        <p>Capture the moment, cherish the magic, relive the love</p>
+                    </div>
+
+                    <!-- start button -->
+                    <div class="start-wrapper">
+                        <button class="start-btn" id="startExperienceBtn">START</button>
+                    </div>
+                </div>
+
+                <div class="side-image right-side">
+                    <img src="gambar/photobooth.png" alt="Photobooth Decor Right">
+                </div>
+            </div>
+
+            <!-- film strip decoration -->
+            <div class="film-strip">
+                <div class="dots">⚫️ ⚪️ ⚫️ ⚪️ ⚫️</div>
+            </div>
+            <div class="bottom-note">
+                instant memories · analog soul
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL for start interaction -->
+    <div class="modal-overlay" id="magicModal">
+        <div class="modal-card">
+            <div class="heart-effect">📸✨</div>
+            <h3>the moment is yours</h3>
+            <p>"Capture the fleeting,<br> cherish the magic,<br> and relive the love."</p>
+            <button class="close-modal" id="closeModalBtn">keep the memory</button>
+        </div>
+    </div>
+
+    <script src="home.js"></script>
+</body>
+
+</html>

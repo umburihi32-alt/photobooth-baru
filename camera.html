@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>photobooth · capture moment</title>
+    <link rel="stylesheet" href="camera.css">
+</head>
+
+<body>
+
+    <div class="app-container">
+        <nav class="navbar">
+            <div class="nav-links">
+                <a href="layout.html" class="nav-link" id="nav-photobooth">photobooth</a>
+                <a href="all/home.html" class="nav-link" id="nav-home">home</a>
+                <a href="#" class="nav-link" id="nav-about">about</a>
+                <a href="#" class="nav-link" id="nav-privacy">privacy policy</a>
+                <a href="#" class="nav-link active" id="nav-spotlight">spotlight</a>
+                <a href="#" class="nav-link" id="nav-contact">contact</a>
+            </div>
+            <div class="nav-est">EST</div>
+        </nav>
+
+        <main class="main-content">
+            <div class="page-header">
+                <h1 class="page-title">choose layout</h1>
+                <div class="page-counter">4/4</div>
+            </div>
+
+            <div class="photobooth-section">
+                <div class="camera-panel">
+                    <div class="panel-label">📸 Camera Feed</div>
+                    <div class="video-container">
+                        <video id="video" autoplay playsinline></video>
+                        <canvas id="canvas" style="display: none;"></canvas>
+                    </div>
+                    <div class="camera-status" id="cameraStatus">
+                        <span class="status-indicator"></span>
+                        <span id="statusText">Camera setting up...</span>
+                    </div>
+                </div>
+
+                <div class="gallery-panel">
+                    <div class="panel-label">🖼️ Captured Moments</div>
+                    <div class="gallery-grid" id="galleryGrid">
+                        <div class="empty-gallery">
+                            <span>📸</span>
+                            <p>Your photos will appear here</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="action-btn upload-btn" id="uploadBtn">
+                    📁 Upload Image
+                </button>
+                <button class="action-btn retake-btn" id="retakeBtn">
+                    🔄 Retake
+                </button>
+                <button class="action-btn done-btn" id="doneBtn">
+                    📸 Capture Photo
+                </button>
+            </div>
+
+            <input type="file" id="fileInput" accept="image/*" style="display: none;">
+        </main>
+    </div>
+
+    <div class="modal-overlay" id="previewModal">
+        <div class="modal-card">
+            <div class="modal-icon">🖼️</div>
+            <h3>Your Captured Moment</h3>
+            <div class="modal-image-container">
+                <img id="modalImage" src="" alt="Preview">
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-close" id="modalCloseBtn">Close</button>
+                <button class="modal-download" id="modalDownloadBtn">💾 Download</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const cameraStatus = document.getElementById('cameraStatus');
+        const statusText = document.getElementById('statusText');
+        const galleryGrid = document.getElementById('galleryGrid');
+
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        const retakeBtn = document.getElementById('retakeBtn');
+        const doneBtn = document.getElementById('doneBtn');
+
+        const previewModal = document.getElementById('previewModal');
+        const modalImage = document.getElementById('modalImage');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
+        const modalDownloadBtn = document.getElementById('modalDownloadBtn');
+
+        let capturedPhotos = [];
+
+        // --- URL Parameters ---
+        const urlParams = new URLSearchParams(window.location.search);
+        const currentLayout = urlParams.get('layout') || 'standard';
+        
+        let maxPhotos = currentLayout === 'barcelona' ? 6 : (currentLayout === 'mancity' ? 4 : (currentLayout === 'chelsea' || currentLayout === 'realmadrid' ? 3 : (currentLayout === 'catwizard' ? 2 : 4))); // Custom frames use specific counts
+
+        // Update page counter text dynamically based on layout
+        const pageCounter = document.querySelector('.page-counter');
+        if (pageCounter) {
+            pageCounter.innerText = `0/${maxPhotos}`;
+        }
+
+        // --- Fungsi Memulai Kamera ---
+        async function startCamera() {
+            const indicator = cameraStatus.querySelector('.status-indicator');
+            indicator.style.backgroundColor = '#FFC107'; // Kuning (Loading)
+            statusText.innerText = 'Requesting camera access...';
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        facingMode: "user"
+                    },
+                    audio: false
+                });
+
+                video.srcObject = stream;
+                indicator.style.backgroundColor = '#4CAF50'; // Hijau (Aktif)
+                statusText.innerText = '🔴 Camera ready';
+            } catch (error) {
+                console.error("Gagal mengakses kamera:", error);
+                indicator.style.backgroundColor = '#F44336'; // Merah (Gagal)
+                indicator.style.animation = 'none';
+                statusText.innerText = '❌ Camera disconnected/blocked';
+                alert("Kamera laptop tidak terdeteksi. Izinkan akses kamera di pengaturan browser Anda.");
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', startCamera);
+
+        // --- Fungsi Jepret Foto ---
+        function takePhoto() {
+            if (capturedPhotos.length >= maxPhotos) {
+                alert(`Anda sudah mencapai batas ${maxPhotos} foto untuk bingkai ini!`);
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            // Membalikkan canvas horizontal agar hasil simpanan foto searah efek cermin
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const imageDataUrl = canvas.toDataURL('image/jpeg');
+            capturedPhotos.push(imageDataUrl);
+            
+            if (pageCounter) {
+                pageCounter.innerText = `${capturedPhotos.length}/${maxPhotos}`;
+            }
+            
+            renderGallery();
+        }
+
+        // --- Exact Coordinates Configuration ---
+        const layoutsConfig = {
+            chelsea: {
+                maxPhotos: 3,
+                slots: [
+                    { x: 0.35, y: 0.10, w: 0.60, h: 0.23 },
+                    { x: 0.35, y: 0.36, w: 0.60, h: 0.23 },
+                    { x: 0.35, y: 0.62, w: 0.60, h: 0.23 }
+                ]
+            },
+            realmadrid: {
+                maxPhotos: 3,
+                slots: [
+                    { x: 0.288, y: 0.202, w: 0.403, h: 0.202 },
+                    { x: 0.288, y: 0.421, w: 0.403, h: 0.203 },
+                    { x: 0.290, y: 0.643, w: 0.403, h: 0.203 }
+                ]
+            },
+
+            barcelona: {
+                maxPhotos: 6,
+                slots: [
+                    // Left column (under logo)
+                    { x: 0.04, y: 0.27, w: 0.46, h: 0.25 },
+                    { x: 0.04, y: 0.50, w: 0.46, h: 0.25 },
+                    { x: 0.04, y: 0.73, w: 0.46, h: 0.25 },
+                    // Right column (above trophy)
+                    { x: 0.50, y: 0.09, w: 0.46, h: 0.25 },
+                    { x: 0.50, y: 0.32, w: 0.46, h: 0.25 },
+                    { x: 0.50, y: 0.55, w: 0.46, h: 0.25 }
+                ]
+            },
+            mancity: {
+                maxPhotos: 4,
+                slots: [
+                    { x: 0.02, y: 0.20, w: 0.48, h: 0.30 },
+                    { x: 0.48, y: 0.20, w: 0.48, h: 0.30 },
+                    { x: 0.02, y: 0.48, w: 0.48, h: 0.30 },
+                    { x: 0.48, y: 0.48, w: 0.48, h: 0.30 }
+                ]
+            },
+            catwizard: {
+                maxPhotos: 2,
+                slots: [
+                    { x: 0.162, y: 0.157, w: 0.676, h: 0.364 },
+                    { x: 0.162, y: 0.560, w: 0.676, h: 0.364 }
+                ]
+            }
+        };
+
+        function createCustomStrip(group, frameUrl, layoutName) {
+            return new Promise((resolve, reject) => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                let frameImg = new Image();
+                frameImg.crossOrigin = "anonymous";
+                frameImg.onload = () => {
+                    // Use actual frame dimensions to avoid stretching
+                    canvas.width = frameImg.width;
+                    canvas.height = frameImg.height;
+                    
+                    // Background color (e.g. #EFE9E0 from css)
+                    // Gunakan clearRect agar latar belakang tetap transparan (menyesuaikan shape bingkai)
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    const W = canvas.width;
+                    const H = canvas.height;
+                    
+                    const config = layoutsConfig[layoutName] || layoutsConfig.chelsea;
+                    const totalSlots = config.maxPhotos;
+                    let loadedCount = 0;
+                    let images = new Array(totalSlots).fill(null);
+
+                    const checkDone = () => {
+                        loadedCount++;
+                        if (loadedCount === totalSlots) {
+                            // Draw photos
+                            for (let i = 0; i < totalSlots; i++) {
+                                const img = images[i];
+                                if (img) {
+                                    const slot = config.slots[i];
+                                    const x = slot.x * W;
+                                    const y = slot.y * H;
+                                    const slotW = slot.w * W;
+                                    const slotH = slot.h * H;
+                                    
+                                    const imgAspect = img.width / img.height;
+                                    const slotAspect = slotW / slotH;
+                                    let sX = 0, sY = 0, sW = img.width, sH = img.height;
+                                    
+                                    if (imgAspect > slotAspect) {
+                                        sW = img.height * slotAspect;
+                                        sX = (img.width - sW) / 2;
+                                    } else {
+                                        sH = img.width / slotAspect;
+                                        sY = (img.height - sH) / 2;
+                                    }
+                                    
+                                    ctx.drawImage(img, sX, sY, sW, sH, x, y, slotW, slotH);
+                                }
+                            }
+                            
+                            // Draw frame over the top
+                            ctx.drawImage(frameImg, 0, 0, W, H);
+                            
+                            try {
+                                resolve(canvas.toDataURL('image/png'));
+                            } catch (e) {
+                                reject(new Error('Gagal memproses gambar. Pastikan Anda tidak menjalankan dari file:// langsung jika ada isu security.'));
+                            }
+                        }
+                    };
+
+                    for (let i = 0; i < totalSlots; i++) {
+                        if (group[i]) {
+                            images[i] = new Image();
+                            images[i].crossOrigin = "anonymous";
+                            images[i].onload = checkDone;
+                            images[i].onerror = checkDone;
+                            images[i].src = group[i];
+                        } else {
+                            checkDone();
+                        }
+                    }
+                };
+                frameImg.onerror = () => reject(new Error('Gagal memuat gambar bingkai')); // fallback
+                frameImg.src = frameUrl;
+            });
+        }
+
+        // --- Tampilan Grid Galeri ---
+        function renderGallery() {
+            if (capturedPhotos.length === 0) {
+                galleryGrid.innerHTML = `
+                    <div class="empty-gallery">
+                        <span>📸</span>
+                        <p>Your photos will appear here</p>
+                    </div>
+                `;
+                return;
+            }
+
+            galleryGrid.innerHTML = '';
+
+                  if (currentLayout === 'chelsea' || currentLayout === 'barcelona' || currentLayout === 'mancity' || currentLayout === 'realmadrid' || currentLayout === 'catwizard') {
+                const layoutName = currentLayout;
+                let frameUrl = '';
+                if (layoutName === 'chelsea') frameUrl = 'all/gambar/chelsea .png';
+                else if (layoutName === 'barcelona') frameUrl = 'all/gambar/barcelona-01.png';
+                else if (layoutName === 'mancity') frameUrl = 'all/gambar/MANCITY-03.png';
+                else if (layoutName === 'realmadrid') frameUrl = 'all/gambar/real madrid-04.png';
+                else if (layoutName === 'catwizard') frameUrl = 'all/gambar/cat wizard-01.png';
+                
+                const config = layoutsConfig[layoutName] || layoutsConfig.chelsea;
+                
+                // Group every maxPhotos photos into a single strip
+                for (let i = 0; i < capturedPhotos.length; i += maxPhotos) {
+                    const group = capturedPhotos.slice(i, i + maxPhotos);
+                    const item = document.createElement('div');
+                    item.className = `gallery-item ${layoutName}-layout-item custom-layout-item`;
+                    
+                    // Always create all slots for the shape, using precise CSS positioning
+                    let photosHtml = '';
+                    for (let slotIdx = 0; slotIdx < config.maxPhotos; slotIdx++) {
+                        const photoUrl = group[slotIdx];
+                        const slot = config.slots[slotIdx];
+                        const style = `top: ${slot.y * 100}%; left: ${slot.x * 100}%; width: ${slot.w * 100}%; height: ${slot.h * 100}%;`;
+                        
+                        if (photoUrl) {
+                            photosHtml += `
+                                <div class="custom-photo-slot" style="${style}">
+                                    <img src="${photoUrl}" alt="Captured ${i + slotIdx + 1}">
+                                </div>
+                            `;
+                        } else {
+                            photosHtml += `
+                                <div class="custom-photo-slot empty-slot" style="${style}"></div>
+                            `;
+                        }
+                    }
+
+                    item.innerHTML = `
+                        <div class="custom-photos-container">
+                            ${photosHtml}
+                        </div>
+                        <div class="custom-frame-shape ${layoutName}-frame-shape"></div>
+                        <div class="download-badge" data-index="${i}" title="Download">⬇️</div>
+                        <div class="delete-badge" data-index="${i}" title="Delete">×</div>
+                    `;
+
+                    // Preview showing the merged canvas
+                    item.addEventListener('click', async (e) => {
+                        if (e.target.classList.contains('delete-badge') || e.target.classList.contains('download-badge')) return;
+                        
+                        statusText.innerText = '⏳ Sedang memproses foto...';
+                        try {
+                            const stripDataUrl = await createCustomStrip(group, frameUrl, layoutName);
+                            modalImage.src = stripDataUrl;
+                            previewModal.classList.add('active');
+                            statusText.innerText = '🔴 Camera ready';
+                        } catch (err) {
+                            console.error(err);
+                            statusText.innerText = '❌ Gagal memproses foto';
+                            alert(err.message || 'Terjadi kesalahan saat memproses foto.');
+                        }
+                    });
+
+                    item.querySelector('.download-badge').addEventListener('click', async (e) => {
+                        e.stopPropagation();
+                        statusText.innerText = '⏳ Sedang menyiapkan download...';
+                        try {
+                            const stripDataUrl = await createCustomStrip(group, frameUrl, layoutName);
+                            const link = document.createElement('a');
+                            link.href = stripDataUrl;
+                            link.download = `${layoutName}-photobooth-${Date.now()}.png`;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            statusText.innerText = '🔴 Camera ready';
+                        } catch (err) {
+                            console.error(err);
+                            statusText.innerText = '❌ Gagal mengunduh foto';
+                        }
+                    });
+
+                    item.querySelector('.delete-badge').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        capturedPhotos.splice(i, maxPhotos);
+                        renderGallery();
+                    });
+
+                    galleryGrid.appendChild(item);
+                }
+            } else {
+                // Standard rendering (1 photo per item)
+                capturedPhotos.forEach((photoUrl, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'gallery-item';
+
+                    item.innerHTML = `
+                        <div class="photo-shape">
+                            <img src="${photoUrl}" alt="Captured ${index + 1}">
+                        </div>
+                        <div class="frame-shape"></div>
+                        <div class="download-badge" data-index="${index}" title="Download">⬇️</div>
+                        <div class="delete-badge" data-index="${index}" title="Delete">×</div>
+                    `;
+
+                    item.addEventListener('click', (e) => {
+                        if (e.target.classList.contains('delete-badge') || e.target.classList.contains('download-badge')) return;
+                        modalImage.src = photoUrl;
+                        previewModal.classList.add('active');
+                    });
+
+                    item.querySelector('.download-badge').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const link = document.createElement('a');
+                        link.href = photoUrl;
+                        link.download = `photobooth-${Date.now()}.png`;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    });
+
+                    item.querySelector('.delete-badge').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        capturedPhotos.splice(index, 1);
+                        if (pageCounter) pageCounter.innerText = `${capturedPhotos.length}/${maxPhotos}`;
+                        renderGallery();
+                    });
+
+                    galleryGrid.appendChild(item);
+                });
+            }
+        }
+
+        // --- Kontrol Modal ---
+        modalCloseBtn.addEventListener('click', () => previewModal.classList.remove('active'));
+
+        previewModal.addEventListener('click', (e) => {
+            if (e.target === previewModal) previewModal.classList.remove('active');
+        });
+
+        // --- Download ---
+        modalDownloadBtn.addEventListener('click', () => {
+            if (!modalImage.src) return;
+            const link = document.createElement('a');
+            link.href = modalImage.src;
+            link.download = `photobooth-${Date.now()}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+
+        // --- Event Button Kontrol ---
+        doneBtn.addEventListener('click', () => {
+            if (video.videoWidth > 0) {
+                takePhoto();
+            } else {
+                alert("Kamera belum siap atau tidak terdeteksi.");
+            }
+        });
+
+        retakeBtn.addEventListener('click', () => {
+            if (capturedPhotos.length > 0 && confirm("Apakah Anda yakin ingin mengosongkan seluruh isi galeri?")) {
+                capturedPhotos = [];
+                if (pageCounter) pageCounter.innerText = `0/${maxPhotos}`;
+                renderGallery();
+            }
+        });
+
+        uploadBtn.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files;
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    capturedPhotos.push(event.target.result);
+                    renderGallery();
+                };
+                reader.readAsDataURL(file);
+            }
+            e.target.value = '';
+        });
+    </script>
+</body>
+
+</html>
